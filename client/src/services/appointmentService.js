@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+import { API_BASE_URL } from '../config/apiBaseUrl.js';
 const APPOINTMENTS_CACHE_TTL_MS = 8000;
 const appointmentsCache = new Map();
 const appointmentsInFlight = new Map();
