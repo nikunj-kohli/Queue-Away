@@ -40,6 +40,24 @@ app.use(
 );
 app.use(express.json());
 
+// Backward compatibility: if a client calls legacy paths without /api,
+// rewrite known endpoints to /api/* so deployed apps do not hard-fail.
+const legacyApiPrefixes = ['/health', '/db-ping', '/config', '/businesses', '/profile', '/messages', '/appointments'];
+
+app.use((req, _res, next) => {
+  if (req.path.startsWith('/api/')) {
+    next();
+    return;
+  }
+
+  const isLegacyApiPath = legacyApiPrefixes.some((prefix) => req.path === prefix || req.path.startsWith(`${prefix}/`));
+  if (isLegacyApiPath) {
+    req.url = `/api${req.url}`;
+  }
+
+  next();
+});
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: {
