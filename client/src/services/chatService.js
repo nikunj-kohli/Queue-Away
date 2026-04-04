@@ -99,6 +99,13 @@ export const chatService = {
     };
   },
 
+  async deleteMessage(accessToken, messageId) {
+    const payload = await request(`/messages/${messageId}`, accessToken, {
+      method: 'DELETE',
+    });
+    return payload;
+  },
+
   async uploadChatMedia(accessToken, file) {
     const formData = new FormData();
     formData.append('file', file);

@@ -149,6 +149,7 @@ const ensureMessagesTable = async () => {
   await pool.query(`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS type TEXT NOT NULL DEFAULT 'text'`);
   await pool.query(`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT FALSE`);
   await pool.query(`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
+  await pool.query(`ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS public_id TEXT`);
 
   const idTypeResult = await pool.query(`
     SELECT data_type
@@ -907,7 +908,7 @@ app.get('/api/messages/thread/:otherUserId', async (req, res) => {
 
     const result = await pool.query(
       `
-        SELECT id, sender_id, sender_name, receiver_id, receiver_name, message, type, is_read, created_at
+        SELECT id, sender_id, sender_name, receiver_id, receiver_name, message, type, public_id, is_read, created_at
         FROM chat_messages
         WHERE (sender_id = $1 AND receiver_id = $2)
            OR (sender_id = $2 AND receiver_id = $1)
@@ -926,6 +927,7 @@ app.get('/api/messages/thread/:otherUserId', async (req, res) => {
         receiverName: row.receiver_name,
         message: row.message,
         type: row.type,
+        publicId: row.public_id,
         read: row.is_read,
         timestamp: row.created_at,
       })),
@@ -981,6 +983,7 @@ app.post('/api/messages', async (req, res) => {
     const receiverName = req.body.receiverName || 'Business';
     const message = String(req.body.message || '').trim();
     const type = req.body.type || 'text';
+    const publicId = req.body.publicId || null;
 
     if (!receiverId || !message) {
       return res.status(400).json({ ok: false, message: 'receiverId and message are required' });
@@ -998,12 +1001,13 @@ app.post('/api/messages', async (req, res) => {
           receiver_name,
           message,
           type,
+          public_id,
           is_read,
           created_at
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE, NOW())
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE, NOW())
       `,
-      [id, senderId, senderName, receiverId, receiverName, message, type]
+      [id, senderId, senderName, receiverId, receiverName, message, type, publicId]
     );
 
     res.json({
@@ -1016,6 +1020,7 @@ app.post('/api/messages', async (req, res) => {
         receiverName,
         message,
         type,
+        publicId,
         read: false,
         timestamp: new Date().toISOString(),
       },
@@ -1024,6 +1029,60 @@ app.post('/api/messages', async (req, res) => {
     res.status(error.statusCode || 500).json({
       ok: false,
       message: error.message || 'Failed to send message',
+    });
+  }
+});
+
+app.delete('/api/messages/:messageId', async (req, res) => {
+  try {
+    const accessToken = req.headers.authorization?.startsWith('Bearer ')
+      ? req.headers.authorization.slice('Bearer '.length)
+      : null;
+
+    const authUser = await getSupabaseUser(accessToken);
+    const { messageId } = req.params;
+
+    const messageResult = await pool.query(
+      `
+        SELECT sender_id, public_id
+        FROM chat_messages
+        WHERE id = $1
+      `,
+      [messageId]
+    );
+
+    if (messageResult.rows.length === 0) {
+      return res.status(404).json({ ok: false, message: 'Message not found' });
+    }
+
+    const messageRow = messageResult.rows[0];
+    if (messageRow.sender_id !== authUser.id) {
+      return res.status(403).json({ ok: false, message: 'Not authorized to delete this message' });
+    }
+
+    if (messageRow.public_id && cloudinaryConfigured) {
+      try {
+        await cloudinary.uploader.destroy(messageRow.public_id, {
+          resource_type: 'auto',
+        });
+      } catch (cloudinaryError) {
+        console.error('Failed to delete from Cloudinary:', cloudinaryError);
+      }
+    }
+
+    await pool.query(
+      `
+        DELETE FROM chat_messages
+        WHERE id = $1
+      `,
+      [messageId]
+    );
+
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({
+      ok: false,
+      message: error.message || 'Failed to delete message',
     });
   }
 });

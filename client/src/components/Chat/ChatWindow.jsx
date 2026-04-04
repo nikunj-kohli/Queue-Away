@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Send, X, Phone, Video, MoreVertical, Paperclip, Smile } from 'lucide-react';
+import { Send, X, Phone, Video, MoreVertical, Paperclip, Smile, Trash2, Download } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { chatService } from '../../services/chatService.js';
 import { format } from 'date-fns';
@@ -147,6 +147,7 @@ const ChatWindow = ({ businessId, businessName, onClose }) => {
         receiverName: businessName,
         message: media.url,
         type,
+        publicId: media.publicId,
       });
 
       const nextMessages = await chatService.fetchThread(accessToken, businessId);
@@ -156,6 +157,29 @@ const ChatWindow = ({ businessId, businessName, onClose }) => {
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleDeleteMessage = async (messageId) => {
+    if (!currentUser || !accessToken) return;
+    if (!window.confirm('Delete this message?')) return;
+
+    try {
+      await chatService.deleteMessage(accessToken, messageId);
+      const nextMessages = await chatService.fetchThread(accessToken, businessId);
+      setMessages(nextMessages);
+    } catch (error) {
+      console.error('Error deleting message:', error);
+    }
+  };
+
+  const handleDownloadMedia = (url, type) => {
+    const link = document.createElement('a');
+    link.href = url;
+    const ext = type === 'video' ? 'mp4' : 'jpg';
+    link.download = `download-${Date.now()}.${ext}`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const sendQuickAction = async (text) => {
@@ -240,40 +264,64 @@ const ChatWindow = ({ businessId, businessName, onClose }) => {
         </div>
 
         {messageItems.map((message) => (
-          <div key={message.id} className={`flex ${message.senderId === currentUser?.uid ? 'justify-end' : 'justify-start'}`}>
-            <div
-              className={`max-w-xs px-4 py-2 rounded-2xl ${
-                message.senderId === currentUser?.uid
-                  ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white'
-                  : 'bg-gray-100 dark:bg-gray-700'
-              }`}
-              style={{ color: message.senderId === currentUser?.uid ? 'white' : 'var(--text-primary)' }}
-            >
-              {message.type === 'image' && message.message ? (
-                <img
-                  src={message.message}
-                  alt="chat attachment"
-                  className="max-h-64 w-auto rounded-xl"
-                  loading="lazy"
-                />
-              ) : null}
-              {message.type === 'video' && message.message ? (
-                <video
-                  controls
-                  preload="metadata"
-                  className="max-h-64 w-full rounded-xl"
-                  src={message.message}
-                />
-              ) : null}
-              {(message.type === 'image' || message.type === 'video') && !message.message ? (
-                <p className="text-sm opacity-70">[media unavailable]</p>
-              ) : null}
-              {message.type !== 'image' && message.type !== 'video' ? (
-                <p className="text-sm break-words">{String(message.message || '').trim() || '[empty message]'}</p>
-              ) : null}
-              <p className={`text-xs mt-1 ${message.senderId === currentUser?.uid ? 'text-white/70' : 'opacity-60'}`}>
-                {formatMessageTime(message.timestamp)}
-              </p>
+          <div key={message.id} className={`flex ${message.senderId === currentUser?.uid ? 'justify-end' : 'justify-start'} group`}>
+            <div className={`relative max-w-xs ${message.senderId === currentUser?.uid ? 'flex-row-reverse' : ''}`}>
+              <div
+                className={`px-4 py-2 rounded-2xl ${
+                  message.senderId === currentUser?.uid
+                    ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white'
+                    : 'bg-gray-100 dark:bg-gray-700'
+                }`}
+                style={{ color: message.senderId === currentUser?.uid ? 'white' : 'var(--text-primary)' }}
+              >
+                {message.type === 'image' && message.message ? (
+                  <div className="relative">
+                    <img
+                      src={message.message}
+                      alt="chat attachment"
+                      className="max-h-64 w-auto rounded-xl"
+                      loading="lazy"
+                    />
+                  </div>
+                ) : null}
+                {message.type === 'video' && message.message ? (
+                  <video
+                    controls
+                    preload="metadata"
+                    className="max-h-64 w-full rounded-xl"
+                    src={message.message}
+                  />
+                ) : null}
+                {(message.type === 'image' || message.type === 'video') && !message.message ? (
+                  <p className="text-sm opacity-70">[media unavailable]</p>
+                ) : null}
+                {message.type !== 'image' && message.type !== 'video' ? (
+                  <p className="text-sm break-words">{String(message.message || '').trim() || '[empty message]'}</p>
+                ) : null}
+                <p className={`text-xs mt-1 ${message.senderId === currentUser?.uid ? 'text-white/70' : 'opacity-60'}`}>
+                  {formatMessageTime(message.timestamp)}
+                </p>
+              </div>
+              {message.senderId === currentUser?.uid && (
+                <div className="flex items-center gap-1 ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                  {(message.type === 'image' || message.type === 'video') && message.message && (
+                    <button
+                      onClick={() => handleDownloadMedia(message.message, message.type)}
+                      className="p-1.5 hover:bg-blue-100 dark:hover:bg-blue-900 rounded-lg transition-colors"
+                      title="Download"
+                    >
+                      <Download className="w-4 h-4" style={{ color: 'var(--text-secondary)' }} />
+                    </button>
+                  )}
+                  <button
+                    onClick={() => handleDeleteMessage(message.id)}
+                    className="p-1.5 hover:bg-red-100 dark:hover:bg-red-900 rounded-lg transition-colors"
+                    title="Delete"
+                  >
+                    <Trash2 className="w-4 h-4 text-red-500" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         ))}

@@ -129,10 +129,10 @@ const ChatList = ({ onChatSelect }) => {
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => onChatSelect(chat.businessId, chat.businessName)}
-                className="p-4 rounded-lg cursor-pointer transition-colors hover:bg-blue-50 dark:hover:bg-blue-900/20"
+                className="p-4 rounded-lg cursor-pointer transition-all hover:shadow-md dark:hover:bg-slate-700/50 light:hover:bg-blue-50"
               >
                 <div className="flex items-center space-x-3">
-                  <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center">
+                  <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center flex-shrink-0">
                     <span className="text-white font-medium">{chat.businessName.charAt(0)}</span>
                   </div>
                   <div className="flex-1 min-w-0">
@@ -140,7 +140,7 @@ const ChatList = ({ onChatSelect }) => {
                       <h3 className="font-medium truncate" style={{ color: 'var(--text-primary)' }}>
                         {chat.businessName}
                       </h3>
-                      <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                      <span className="text-xs ml-2 flex-shrink-0" style={{ color: 'var(--text-tertiary)' }}>
                         {formatTime(chat.lastMessageTime)}
                       </span>
                     </div>
@@ -149,7 +149,7 @@ const ChatList = ({ onChatSelect }) => {
                         {chat.lastMessage}
                       </p>
                       {chat.unreadCount > 0 && (
-                        <span className="bg-red-500 text-white text-xs rounded-full px-2 py-1 min-w-[20px] text-center">
+                        <span className="bg-red-500 text-white text-xs rounded-full px-2 py-1 min-w-[20px] text-center ml-2 flex-shrink-0">
                           {chat.unreadCount}
                         </span>
                       )}
