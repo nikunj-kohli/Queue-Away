@@ -11,10 +11,11 @@ const authHeaders = (accessToken) => ({
 });
 
 const request = async (path, accessToken, options = {}) => {
+  const isFormData = options.body instanceof FormData;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers: {
-      ...authHeaders(accessToken),
+      ...(isFormData ? { Authorization: `Bearer ${accessToken}` } : authHeaders(accessToken)),
       ...(options.headers || {}),
     },
   });
@@ -96,6 +97,18 @@ export const chatService = {
       ...payload.message,
       timestamp: { toDate: () => new Date(payload.message.timestamp) },
     };
+  },
+
+  async uploadChatMedia(accessToken, file) {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const payload = await request('/messages/upload', accessToken, {
+      method: 'POST',
+      body: formData,
+    });
+
+    return payload.media;
   },
 
   async markMessagesAsRead(accessToken, otherUserId) {

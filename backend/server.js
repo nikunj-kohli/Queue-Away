@@ -3,6 +3,8 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import pkg from 'pg';
 import { randomUUID } from 'crypto';
+import { v2 as cloudinary } from 'cloudinary';
+import multer from 'multer';
 
 dotenv.config();
 
@@ -11,6 +13,29 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+
+const CLOUDINARY_CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME;
+const CLOUDINARY_API_KEY = process.env.CLOUDINARY_API_KEY;
+const CLOUDINARY_API_SECRET = process.env.CLOUDINARY_API_SECRET;
+
+const cloudinaryConfigured = Boolean(
+  CLOUDINARY_CLOUD_NAME && CLOUDINARY_API_KEY && CLOUDINARY_API_SECRET
+);
+
+if (cloudinaryConfigured) {
+  cloudinary.config({
+    cloud_name: CLOUDINARY_CLOUD_NAME,
+    api_key: CLOUDINARY_API_KEY,
+    api_secret: CLOUDINARY_API_SECRET,
+  });
+}
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 25 * 1024 * 1024,
+  },
+});
 
 const allowedOrigins = (process.env.CLIENT_URLS || process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
@@ -577,10 +602,65 @@ app.get('/api/db-ping', async (_req, res) => {
 app.get('/api/config', (_req, res) => {
   res.json({
     ok: true,
-    cloudinaryConfigured: Boolean(
-      process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET
-    ),
+    cloudinaryConfigured,
   });
+});
+
+app.post('/api/messages/upload', upload.single('file'), async (req, res) => {
+  try {
+    const accessToken = req.headers.authorization?.startsWith('Bearer ')
+      ? req.headers.authorization.slice('Bearer '.length)
+      : null;
+
+    await getSupabaseUser(accessToken);
+
+    if (!cloudinaryConfigured) {
+      return res.status(500).json({
+        ok: false,
+        message: 'Cloudinary is not configured on backend',
+      });
+    }
+
+    const file = req.file;
+    if (!file) {
+      return res.status(400).json({
+        ok: false,
+        message: 'File is required',
+      });
+    }
+
+    const isImage = file.mimetype.startsWith('image/');
+    const isVideo = file.mimetype.startsWith('video/');
+
+    if (!isImage && !isVideo) {
+      return res.status(400).json({
+        ok: false,
+        message: 'Only image and video uploads are supported',
+      });
+    }
+
+    const dataUri = `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+
+    const result = await cloudinary.uploader.upload(dataUri, {
+      folder: 'queue-away/chat',
+      resource_type: isVideo ? 'video' : 'image',
+    });
+
+    res.json({
+      ok: true,
+      media: {
+        url: result.secure_url,
+        publicId: result.public_id,
+        type: isVideo ? 'video' : 'image',
+        bytes: result.bytes,
+      },
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({
+      ok: false,
+      message: error.message || 'Failed to upload media',
+    });
+  }
 });
 
 app.get('/api/businesses', async (_req, res) => {
@@ -782,11 +862,17 @@ app.get('/api/messages/chats', async (req, res) => {
       const chatId = [authUser.id, otherId].sort().join('_');
 
       if (!chatMap.has(chatId)) {
+        const previewMessage = row.type === 'image'
+          ? 'Photo'
+          : row.type === 'video'
+            ? 'Video'
+            : row.message || '[empty message]';
+
         chatMap.set(chatId, {
           id: chatId,
           businessId: otherId,
           businessName: otherName || `Business ${String(otherId).slice(0, 8)}`,
-          lastMessage: row.message,
+          lastMessage: previewMessage,
           lastMessageTime: row.created_at,
           unreadCount: 0,
         });

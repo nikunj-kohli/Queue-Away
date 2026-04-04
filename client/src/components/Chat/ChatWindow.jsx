@@ -12,7 +12,9 @@ const ChatWindow = ({ businessId, businessName, onClose }) => {
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const messagesEndRef = useRef(null);
+  const mediaInputRef = useRef(null);
   const quickActions = [
     'Can you confirm my booking status?',
     'I may be 10 minutes late. Is that okay?',
@@ -122,6 +124,40 @@ const ChatWindow = ({ businessId, businessName, onClose }) => {
     }
   };
 
+  const handleMediaPick = () => {
+    mediaInputRef.current?.click();
+  };
+
+  const handleMediaUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+
+    if (!file || !currentUser || !accessToken) return;
+
+    const type = file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'image' : null;
+    if (!type) return;
+
+    setUploading(true);
+    try {
+      const media = await chatService.uploadChatMedia(accessToken, file);
+      await chatService.sendMessage(accessToken, {
+        senderId: currentUser.uid,
+        senderName: currentUser.displayName || currentUser.email || 'User',
+        receiverId: businessId,
+        receiverName: businessName,
+        message: media.url,
+        type,
+      });
+
+      const nextMessages = await chatService.fetchThread(accessToken, businessId);
+      setMessages(nextMessages);
+    } catch (error) {
+      console.error('Error uploading media:', error);
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const sendQuickAction = async (text) => {
     if (!currentUser || !accessToken || !text) return;
     setLoading(true);
@@ -213,7 +249,28 @@ const ChatWindow = ({ businessId, businessName, onClose }) => {
               }`}
               style={{ color: message.senderId === currentUser?.uid ? 'white' : 'var(--text-primary)' }}
             >
-              <p className="text-sm">{message.message}</p>
+              {message.type === 'image' && message.message ? (
+                <img
+                  src={message.message}
+                  alt="chat attachment"
+                  className="max-h-64 w-auto rounded-xl"
+                  loading="lazy"
+                />
+              ) : null}
+              {message.type === 'video' && message.message ? (
+                <video
+                  controls
+                  preload="metadata"
+                  className="max-h-64 w-full rounded-xl"
+                  src={message.message}
+                />
+              ) : null}
+              {(message.type === 'image' || message.type === 'video') && !message.message ? (
+                <p className="text-sm opacity-70">[media unavailable]</p>
+              ) : null}
+              {message.type !== 'image' && message.type !== 'video' ? (
+                <p className="text-sm break-words">{String(message.message || '').trim() || '[empty message]'}</p>
+              ) : null}
               <p className={`text-xs mt-1 ${message.senderId === currentUser?.uid ? 'text-white/70' : 'opacity-60'}`}>
                 {formatMessageTime(message.timestamp)}
               </p>
@@ -225,7 +282,19 @@ const ChatWindow = ({ businessId, businessName, onClose }) => {
 
       <form onSubmit={handleSendMessage} className="p-4 border-t" style={{ borderColor: 'var(--border-color)' }}>
         <div className="flex items-center space-x-2">
-          <button type="button" className="p-2 rounded-lg hover:bg-blue-100 transition-colors">
+          <input
+            ref={mediaInputRef}
+            type="file"
+            accept="image/*,video/*"
+            className="hidden"
+            onChange={handleMediaUpload}
+          />
+          <button
+            type="button"
+            onClick={handleMediaPick}
+            disabled={loading || uploading}
+            className="p-2 rounded-lg hover:bg-blue-100 transition-colors disabled:opacity-50"
+          >
             <Paperclip className="w-4 h-4" style={{ color: 'var(--text-secondary)' }} />
           </button>
           <div className="flex-1 relative">
@@ -233,9 +302,9 @@ const ChatWindow = ({ businessId, businessName, onClose }) => {
               type="text"
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
-              placeholder="Type a message..."
+              placeholder={uploading ? 'Uploading media...' : 'Type a message...'}
               className="apple-input w-full pr-10"
-              disabled={loading}
+              disabled={loading || uploading}
             />
             <button type="button" className="absolute right-3 top-1/2 transform -translate-y-1/2 p-1 rounded-md hover:bg-blue-100 transition-colors">
               <Smile className="w-4 h-4" style={{ color: 'var(--text-secondary)' }} />
@@ -243,7 +312,7 @@ const ChatWindow = ({ businessId, businessName, onClose }) => {
           </div>
           <button
             type="submit"
-            disabled={loading || !newMessage.trim()}
+            disabled={loading || uploading || !newMessage.trim()}
             className="p-2 bg-gradient-to-r from-blue-500 to-purple-500 text-white rounded-lg hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all"
           >
             <Send className="w-4 h-4" />
