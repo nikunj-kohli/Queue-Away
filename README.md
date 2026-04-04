@@ -1,34 +1,91 @@
-# QueueAway Project
+# Queue Away Rebuild
 
-## Project Overview
-QueueAway is a queue and appointment management platform built with React, TypeScript, and Firebase. It allows users to register, log in, book appointments, and chat with businesses.
+This project is rebuilt with:
 
-## User Model
-- The current user model supports customer registration and login.
-- Users can:
-  - Register and authenticate using Firebase Auth
-  - Book appointments with businesses
-  - Chat with businesses
-  - View and manage their profile
+- `client`: React + Vite (JS) frontend, preserving the previous UI.
+- `backend`: Node + Express API with a single environment file.
 
-## Adding a Business Model
-- **Planned Feature:** Business registration, verification, and management
-- **Impact:**
-  - **Backend:**
-    - New Firestore collections (e.g., `businesses`, `business_verifications`)
-    - The `users` collection will gain a `userType` field (e.g., `customer`, `business`, `admin`)
-    - Security rules and queries will be updated
-  - **Frontend:**
-    - Registration and login flows will support both customers and businesses
-    - New pages/components for business registration, dashboard, and admin verification
-    - Navigation and context providers will be updated
-  - **Database:**
-    - Existing user data remains, but new fields and collections will be added
-    - Some queries and data relationships will change
+## Folder Structure
 
-## Demo
-You can run the current demo at the deployed link provided.
-https://queue-away-xuozea.web.app/
----
+```
+client/
+backend/
+```
 
-**Note:** The business model feature is under development and will require coordinated updates to both backend and frontend. The current demo will continue to work until these changes are merged.
+## Run Locally
+
+1. Install dependencies:
+
+```bash
+npm install --prefix client
+npm install --prefix backend
+```
+
+2. Start backend:
+
+```bash
+npm run dev --prefix backend
+```
+
+3. Start client:
+
+```bash
+npm run dev --prefix client
+```
+
+Client runs on `http://localhost:5173` and backend runs on `http://localhost:5000`.
+
+## Environment
+
+Only one `.env` is used and it is in `backend/.env`.
+
+## Deployment
+
+Recommended setup:
+
+- Frontend: Cloudflare Pages
+- Backend: Render Web Service
+- Database/Auth: existing Supabase project
+
+### Frontend on Cloudflare Pages
+
+Build settings:
+
+- Build command: `npm ci && npm run build --prefix client`
+- Build output directory: `client/dist`
+- Root directory: repository root
+
+Required environment variables:
+
+- `VITE_API_BASE_URL` = your Render backend URL, for example `https://queue-away-api.onrender.com/api`
+- `VITE_SUPABASE_URL` = your Supabase project URL
+- `VITE_SUPABASE_ANON_KEY` = your Supabase anon key
+
+Important:
+
+- The frontend uses BrowserRouter, so Cloudflare Pages must serve `client/public/_redirects` for SPA fallback.
+- Add your Cloudflare domain to Supabase Auth redirect URLs.
+
+### Backend on Render
+
+Service settings:
+
+- Runtime: Node
+- Build command: `npm ci --prefix backend`
+- Start command: `npm start --prefix backend`
+- Root directory: repository root, or set service root to `backend`
+
+Required environment variables:
+
+- `DATABASE_URL`
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `CLIENT_URLS` should include your Cloudflare domain, for example `https://queue-away.pages.dev,https://your-custom-domain.com`
+
+### Left before deployment
+
+1. Create the Render backend service and verify it returns `/api/health`.
+2. Create the Cloudflare Pages site and point `VITE_API_BASE_URL` at the Render URL.
+3. Add the Cloudflare site URL to Supabase Auth allowed redirect URLs.
+4. Update `CLIENT_URLS` on Render to include the Cloudflare domain(s).
+5. Do one production login and one booking/acceptance flow end-to-end.
