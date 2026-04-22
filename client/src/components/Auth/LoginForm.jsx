@@ -97,6 +97,12 @@ const LoginForm = () => {
               </div>
             </div>
 
+            <div className="flex justify-end">
+              <Link to="/forgot-password" className="text-sm text-blue-600 hover:text-blue-500 font-medium">
+                Forgot Password?
+              </Link>
+            </div>
+
             <motion.button
               type="submit"
               disabled={loading}

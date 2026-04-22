@@ -11,6 +11,8 @@ const Dashboard = lazy(() => import('./components/Dashboard/Dashboard.jsx'));
 const ProfilePage = lazy(() => import('./components/Profile/ProfilePage.jsx'));
 const MessagesPage = lazy(() => import('./components/Messages/MessagesPage.jsx'));
 const BusinessDirectory = lazy(() => import('./components/Businesses/BusinessDirectory.jsx'));
+const ForgotPassword = lazy(() => import('./components/Auth/ForgotPassword.jsx'));
+const ResetPassword = lazy(() => import('./components/Auth/ResetPassword.jsx'));
 
 const ProtectedRoute = ({ children }) => {
   const { currentUser } = useAuth();
@@ -47,6 +49,22 @@ const AppContent = () => {
             element={
               <PublicRoute>
                 <SignupForm />
+              </PublicRoute>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <PublicRoute>
+                <ForgotPassword />
+              </PublicRoute>
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <PublicRoute>
+                <ResetPassword />
               </PublicRoute>
             }
           />

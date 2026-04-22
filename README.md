@@ -184,7 +184,7 @@ Before going live, confirm the following:
 1. Backend health check returns `ok` at `/api/health`.
 2. Frontend loads successfully on the Cloudflare Pages domain.
 3. Supabase redirect URLs include the deployed frontend domain.
-4. Render `CLIENT_URLS` includes every frontend origin you will use.
+4. Render `CLIENT_URLS` includes every frontend origin you will use, including the reset password URL.
 5. Booking, accept, decline, and message flows work in production.
 
 ## Useful Commands
