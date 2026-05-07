@@ -579,10 +579,29 @@ const upsertProfileForUser = async (authUser, updates = {}) => {
   return normalizeProfileRow(result.rows[0], authUser);
 };
 
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', async (req, res) => {
+  const checkDb = req.query.deep === 'true';
+  let dbStatus = 'skipped';
+
+  if (checkDb) {
+    try {
+      await pool.query('SELECT 1');
+      dbStatus = 'ok';
+    } catch (error) {
+      dbStatus = 'error';
+      return res.status(500).json({
+        ok: false,
+        service: 'queue-away-backend',
+        db: dbStatus,
+        error: error.message,
+      });
+    }
+  }
+
   res.json({
     ok: true,
     service: 'queue-away-backend',
+    db: dbStatus,
     timestamp: new Date().toISOString(),
   });
 });
@@ -1322,6 +1341,23 @@ app.patch('/api/appointments/:id/review', async (req, res) => {
   }
 });
 
+const startKeepAlive = () => {
+  // Ping the database every 1 hour to prevent Supabase from pausing
+  const INTERVAL = 60 * 60 * 1000;
+  
+  setInterval(async () => {
+    try {
+      const start = Date.now();
+      await pool.query('SELECT 1');
+      console.log(`[Keep-Alive] Database ping successful (${Date.now() - start}ms)`);
+    } catch (error) {
+      console.error('[Keep-Alive] Database ping failed:', error.message);
+    }
+  }, INTERVAL);
+  
+  console.log('[Keep-Alive] Background task started (1h interval)');
+};
+
 const startServer = async () => {
   await ensureProfileTable();
   await ensureMessagesTable();
@@ -1329,6 +1365,7 @@ const startServer = async () => {
 
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
+    startKeepAlive();
   });
 };
 
