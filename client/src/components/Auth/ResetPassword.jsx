@@ -3,15 +3,23 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabaseClient';
 import toast from 'react-hot-toast';
 
+
+import { useSession } from '@supabase/auth-helpers-react';
+
 const ResetPassword = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [sessionExists, setSessionExists] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Supabase will redirect here with access_token in URL hash
-    // No need to manually extract, supabase.auth.updateUser will use the session
+    // Check if a Supabase session exists (user arrived via reset link)
+    supabase.auth.getSession().then(({ data }) => {
+      setSessionExists(!!data.session);
+      setChecking(false);
+    });
   }, []);
 
   const handleSubmit = async (e) => {
@@ -32,6 +40,26 @@ const ResetPassword = () => {
       setLoading(false);
     }
   };
+
+  if (checking) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <div className="max-w-md w-full text-center">Checking reset link...</div>
+      </div>
+    );
+  }
+
+  if (!sessionExists) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <div className="max-w-md w-full space-y-8 bg-white/80 backdrop-blur-lg rounded-2xl shadow-xl p-8 border border-gray-200/20 text-center">
+          <h2 className="text-2xl font-bold mb-4">Invalid or Expired Link</h2>
+          <p className="mb-4">The password reset link is invalid or has expired. Please request a new one.</p>
+          <a href="/forgot-password" className="text-blue-600 hover:text-blue-500 font-medium">Request new reset link</a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
